@@ -14,10 +14,10 @@ categories = ["date-and-time"]
 include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
 [dependencies]
-chrono = "0.4.42"
+chrono = "0.4.45"
 chrono-tz = "0.10.4"
-serde_json = { version = "1.0", features = ["preserve_order"] }
-thiserror = "2"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+thiserror = "2.0.21"
 
 [lints.rust]
 unsafe_code = "forbid"
