@@ -848,8 +848,8 @@ fn expand_dates(key: &str) -> Result<Vec<String>, Error> {
         .split_once(" to ")
         .or(spaced)
         .or_else(|| match key.len() {
-            11 => Some((&key[..5], &key[6..])),
-            21 => Some((&key[..10], &key[11..])),
+            11 if key.as_bytes()[5] == b'-' => Some((&key[..5], &key[6..])),
+            21 if key.as_bytes()[10] == b'-' => Some((&key[..10], &key[11..])),
             _ => None,
         });
     let (start, end) = range.unwrap_or((key, key));
