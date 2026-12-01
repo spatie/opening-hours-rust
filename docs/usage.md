@@ -3,7 +3,13 @@ title: Usage
 weight: 4
 ---
 
-The package should be used through the `OpeningHours` class. There are also value objects used throughout: `Time` represents a single time, `TimeRange` represents a period with a start and an end, and `OpeningHoursForDay` represents a set of ranges which can't overlap.
+Use these types to describe and query a schedule:
+
+- `OpeningHours` holds the regular week, exceptions, filters and timezones.
+- `Time` represents a minute-precision wall time, including `24:00`.
+- `TimeRange` has an inclusive opening and exclusive closing time.
+- `OpeningHoursForDay` holds sorted ranges that cannot overlap.
+- `DateTimeRange` attaches calendar dates and timezone offsets to a range.
 
 ## Creating opening hours
 
@@ -48,7 +54,26 @@ let opening_hours = OpeningHours::create(json!({
 # }
 ```
 
-`set_timezone(Some("Europe/Brussels".parse()?))` and `set_output_timezone` can update these settings. IANA names carry daylight-saving rules; numeric offsets such as `-05:00` stay fixed. Without an explicit business timezone, pass a `DateTime<chrono_tz::Tz>` to retain daylight-saving rules when searching across dates. Returned values are `DateTime<FixedOffset>` and preserve the offset at the returned instant. Every search path applies the output timezone, including the current range's closing time.
+The timezone setters update an existing schedule and can be chained with `set_day_limit`:
+
+```rust
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+# use spatie_opening_hours::{OpeningHours, chrono::DateTime, serde_json::json};
+let mut opening_hours = OpeningHours::create(json!({"monday": ["09:00-17:00"]}))?;
+opening_hours
+    .set_timezone(Some("Europe/Brussels".parse()?))
+    .set_output_timezone(Some("UTC".parse()?))
+    .set_day_limit(14);
+# let query = DateTime::parse_from_rfc3339("2024-11-18T07:00:00Z")?;
+# assert_eq!(opening_hours.next_open(&query)?.to_rfc3339(), "2024-11-18T08:00:00+00:00");
+# Ok(())
+# }
+```
+
+- IANA names carry daylight-saving rules; numeric offsets such as `-05:00` stay fixed.
+- Without an explicit business timezone, pass a `DateTime<chrono_tz::Tz>` to retain daylight-saving rules when searching across dates.
+- Returned values are `DateTime<FixedOffset>` and preserve the offset at the returned instant.
+- Every search path applies the output timezone, including the current range's closing time.
 
 ### Merging overlapping ranges
 

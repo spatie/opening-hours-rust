@@ -1,6 +1,7 @@
 //! Public schedule, value-object, timezone and interchange contracts.
 use spatie_opening_hours::{
-    Day, Error, OpeningHours, OpeningHoursForDay, PreciseTime, SearchOptions, Time, TimeRange,
+    DateTimeRange, Day, Error, OpeningHours, OpeningHoursForDay, PreciseTime, SearchOptions, Time,
+    TimeRange,
     chrono::{DateTime, Datelike, FixedOffset, TimeZone, Timelike},
     chrono_tz::Europe::Brussels,
     serde_json::json,
@@ -73,6 +74,45 @@ fn daily_ranges_are_sorted_half_open_and_read_only() {
 }
 
 #[test]
+fn spanning_ranges_keep_the_outer_endpoints_and_first_range_data() {
+    let ranges = [
+        TimeRange::from_definition(&json!({"hours": "10:00-12:00", "data": "first"})).unwrap(),
+        TimeRange::from_string("08:00-11:00").unwrap(),
+        TimeRange::from_string("13:00-17:00").unwrap(),
+    ];
+    let span = TimeRange::from_list(&ranges).unwrap();
+
+    assert_eq!(span.to_string(), "08:00-17:00");
+    assert_eq!(span.data(), "first");
+    assert_eq!(span.start(), ranges[1].start());
+    assert_eq!(span.end(), ranges[2].end());
+    assert!(matches!(
+        TimeRange::from_list(&[]),
+        Err(Error::InvalidTimeRange(_))
+    ));
+}
+
+#[test]
+fn dated_ranges_resolve_overnight_hours_across_daylight_saving() {
+    let range = TimeRange::from_string("22:00-04:00")
+        .unwrap()
+        .with_data(json!("night"));
+    let query = Brussels
+        .with_ymd_and_hms(2024, 3, 31, 3, 30, 0)
+        .single()
+        .unwrap();
+    let dated = DateTimeRange::from_time_range(&query, &range).unwrap();
+
+    assert_eq!(dated.start().to_rfc3339(), "2024-03-30T22:00:00+01:00");
+    assert_eq!(dated.end().to_rfc3339(), "2024-03-31T04:00:00+02:00");
+    assert_eq!(
+        dated.end() - dated.start(),
+        spatie_opening_hours::chrono::Duration::hours(5)
+    );
+    assert_eq!(dated.data(), "night");
+}
+
+#[test]
 fn metadata_and_exception_precedence_survive_definitions() {
     let schedule = OpeningHours::create(json!({
         "data": {"shop": 42},
@@ -140,7 +180,7 @@ fn date_ranges_reject_duplicates_and_expand_leap_dates() {
 #[test]
 fn weekday_grouping_ignores_metadata_and_does_not_wrap() {
     let schedule = OpeningHours::create(json!({
-        "monday": {"hours": ["09:00-12:00"], "data": "first"},
+        "monday": {"hours": [{"hours": "09:00-12:00", "data": "morning"}], "data": "first"},
         "tuesday": ["09:00-12:00"], "thursday": ["09:00-12:00"], "sunday": ["09:00-12:00"]
     }))
     .unwrap();
@@ -188,7 +228,15 @@ fn business_timezone_and_explicit_output_apply_to_all_search_paths() {
         "2024-11-18T15:00:00+01:00"
     );
     let mut schedule = OpeningHours::create(json!({"monday": ["09:00-17:00"]})).unwrap();
-    schedule.set_timezone(Some("America/New_York".parse().unwrap()));
+    schedule
+        .set_timezone(Some("America/New_York".parse().unwrap()))
+        .set_output_timezone(Some("Europe/Brussels".parse().unwrap()))
+        .set_day_limit(10);
+    assert_eq!(
+        schedule.next_close(&query).unwrap().to_rfc3339(),
+        "2024-11-18T23:00:00+01:00"
+    );
+    schedule.set_output_timezone(None);
     assert_eq!(
         schedule.next_close(&query).unwrap().to_rfc3339(),
         "2024-11-18T22:00:00+00:00"

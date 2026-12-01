@@ -24,6 +24,13 @@ unsafe_code = "forbid"
 missing_docs = "warn"
 missing_debug_implementations = "warn"
 
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+return_self_not_must_use = "warn"
+redundant_clone = "warn"
+needless_collect = "warn"
+cloned_instead_of_copied = "warn"
+
 [profile.release]
 lto = "thin"
 strip = true

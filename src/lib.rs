@@ -1,14 +1,16 @@
 #![doc = include_str!("../README.md")]
 
+mod date_time_range;
 mod day;
 mod error;
 mod schedule;
 mod time;
 mod timezone;
 
+pub use date_time_range::DateTimeRange;
 pub use day::{Day, OpeningHoursForDay};
 pub use error::Error;
-pub use schedule::{DateFilter, DateTimeRange, OpeningHours, SearchOptions, WeekGroup};
+pub use schedule::{DateFilter, OpeningHours, SearchOptions, WeekGroup};
 pub use time::{PreciseTime, Time, TimeRange};
 pub use timezone::Timezone;
 

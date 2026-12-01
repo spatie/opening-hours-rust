@@ -235,16 +235,21 @@ impl TimeRange {
         let first = ranges
             .first()
             .ok_or_else(|| Error::InvalidTimeRange("empty list".into()))?;
-        let mut result = first.clone();
+        let mut start = &first.start;
+        let mut end = &first.end;
         for range in &ranges[1..] {
-            if range.start.is_before(&result.start) {
-                result.start = range.start.clone();
+            if range.start.is_before(start) {
+                start = &range.start;
             }
-            if range.end.is_after(&result.end) {
-                result.end = range.end.clone();
+            if range.end.is_after(end) {
+                end = &range.end;
             }
         }
-        Ok(result)
+        Ok(Self {
+            start: start.clone(),
+            end: end.clone(),
+            data: first.data.clone(),
+        })
     }
     /// A range from midnight until the given end.
     pub fn from_midnight(end: Time) -> Self {

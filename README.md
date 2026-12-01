@@ -55,7 +55,13 @@ assert!(opening_hours.is_closed_on("2016-12-25")?);
 # }
 ```
 
-The crate supports overnight hours, recurring exceptions, date filters, business and output timezones, next/previous opening and closing times, open/closed durations, and schema.org structured data.
+Use the schedule to:
+
+- Query regular days, exact-date exceptions and recurring holidays.
+- Define overnight hours and date filters.
+- Search for the next or previous opening and closing in a business timezone.
+- Calculate open and closed durations across daylight-saving changes.
+- Import and export schema.org structured data.
 
 See the [usage guide](https://github.com/spatie/opening-hours-rust/blob/main/docs/usage.md). The API uses chrono date/time values, `Result` for errors, `Option` for absence, and iterators for collections.
 

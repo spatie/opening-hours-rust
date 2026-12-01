@@ -1,7 +1,9 @@
-use crate::{Day, Error, OpeningHoursForDay, PreciseTime, Time, TimeRange, Timezone};
+use crate::{
+    DateTimeRange, Day, Error, OpeningHoursForDay, PreciseTime, Time, TimeRange, Timezone,
+};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, Local, NaiveDate, TimeZone};
 use serde_json::{Value, json};
-use std::{fmt, sync::Arc};
+use std::{borrow::Cow, fmt, sync::Arc};
 
 /// A date-specific override. The first filter returning `Some` wins, before exceptions.
 pub type DateFilter =
@@ -14,46 +16,6 @@ pub struct SearchOptions {
     pub search_until: Option<DateTime<FixedOffset>>,
     /// Return this instant instead when no boundary is found before/after it.
     pub cap: Option<DateTime<FixedOffset>>,
-}
-
-/// A current opening range with calendar dates and timezone offsets attached.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DateTimeRange {
-    start: DateTime<FixedOffset>,
-    end: DateTime<FixedOffset>,
-    data: Value,
-}
-impl DateTimeRange {
-    /// Inclusive opening date/time.
-    pub fn start(&self) -> DateTime<FixedOffset> {
-        self.start
-    }
-    /// Exclusive closing date/time.
-    pub fn end(&self) -> DateTime<FixedOffset> {
-        self.end
-    }
-    /// Range metadata.
-    pub fn data(&self) -> &Value {
-        &self.data
-    }
-    /// Attaches a range to the date containing the queried instant.
-    pub fn from_time_range<T: TimeZone>(
-        date: &DateTime<T>,
-        range: &TimeRange,
-    ) -> Result<Self, Error> {
-        let mut opening_date = date.date_naive();
-        if range.overflows_next_day()
-            && PreciseTime::from_date_time(date).nanos() < range.end().nanos()
-        {
-            opening_date = opening_date.pred_opt().ok_or(Error::DateOverflow)?;
-        }
-        interval(
-            opening_date,
-            range,
-            |wall| crate::timezone::resolve_local(&date.timezone(), wall),
-            true,
-        )
-    }
 }
 
 /// Days sharing the same hours. Metadata does not affect grouping.
@@ -95,7 +57,7 @@ impl OpeningHours {
     /// Default search horizon when there are no exceptions.
     pub const DEFAULT_DAY_LIMIT: u32 = 8;
 
-    /// Creates a schedule from a PHP-shaped JSON definition. Missing days are closed.
+    /// Creates a schedule from a JSON definition. Missing days are closed.
     pub fn create(definition: Value) -> Result<Self, Error> {
         if definition.as_array().is_some_and(Vec::is_empty) {
             return Self::create(json!({}));
@@ -188,9 +150,7 @@ impl OpeningHours {
         for (key, value) in object {
             match key.as_str() {
                 "data" | "timezone" | "overflow" | "filters" | "dateTimeClass" => {}
-                "exceptions" => {
-                    *value = Self::merge_overlapping_ranges(value.clone(), ignore_data)?
-                }
+                "exceptions" => *value = Self::merge_overlapping_ranges(value.take(), ignore_data)?,
                 _ => merge_day(value, ignore_data)?,
             }
         }
@@ -201,12 +161,14 @@ impl OpeningHours {
         &self.data
     }
     /// Sets the schedule timezone; `None` uses each input's own timezone.
-    pub fn set_timezone(&mut self, timezone: Option<Timezone>) {
+    pub fn set_timezone(&mut self, timezone: Option<Timezone>) -> &mut Self {
         self.timezone = timezone;
+        self
     }
     /// Sets an explicit output timezone; otherwise results use the input timezone.
-    pub fn set_output_timezone(&mut self, timezone: Option<Timezone>) {
+    pub fn set_output_timezone(&mut self, timezone: Option<Timezone>) -> &mut Self {
         self.output_timezone = timezone;
+        self
     }
     /// Sets the maximum number of calendar days searched in either direction.
     pub fn set_day_limit(&mut self, days: u32) -> &mut Self {
@@ -255,7 +217,11 @@ impl OpeningHours {
             let count = groups.len();
             let existing = groups.iter_mut().enumerate().find(|(i, group)| {
                 (!consecutive || i + 1 == count)
-                    && group.opening_hours.to_string() == hours.to_string()
+                    && group
+                        .opening_hours
+                        .iter()
+                        .map(|r| (r.start().nanos(), r.end().nanos()))
+                        .eq(hours.iter().map(|r| (r.start().nanos(), r.end().nanos())))
             });
             if let Some((_, group)) = existing {
                 group.days.push(day);
@@ -276,12 +242,12 @@ impl OpeningHours {
     }
     /// Hours for a date/time: filters, then exact-date exceptions, recurring exceptions, regular week.
     pub fn for_date<T: TimeZone>(&self, date: &DateTime<T>) -> OpeningHoursForDay {
-        self.hours_at(self.local(date))
+        self.hours_at(self.local(date)).into_owned()
     }
-    fn hours_at(&self, date: DateTime<FixedOffset>) -> OpeningHoursForDay {
+    fn hours_at(&self, date: DateTime<FixedOffset>) -> Cow<'_, OpeningHoursForDay> {
         for filter in &self.filters {
             if let Some(hours) = filter(date) {
-                return hours;
+                return Cow::Owned(hours);
             }
         }
         for key in [
@@ -293,10 +259,10 @@ impl OpeningHours {
                 .iter()
                 .find(|(candidate, _)| *candidate == key)
             {
-                return hours.clone();
+                return Cow::Borrowed(hours);
             }
         }
-        self.for_day(Day::on_date_time(&date)).clone()
+        Cow::Borrowed(self.for_day(Day::on_date_time(&date)))
     }
     /// Ranges matching this time, including overnight ranges from the previous date.
     pub fn for_date_time<T: TimeZone>(&self, date: &DateTime<T>) -> Result<Vec<TimeRange>, Error> {
@@ -385,7 +351,7 @@ impl OpeningHours {
                 .week
                 .iter()
                 .chain(self.exceptions.iter().map(|(_, h)| h))
-                .all(|h| h.to_string() == "00:00-24:00")
+                .all(|h| h.len() == 1 && h[0].start().nanos() == 0 && h[0].end().hours() == 24)
     }
     /// Regular closing weekdays in Monday-to-Sunday order.
     pub fn regular_closing_days(&self) -> Vec<Day> {
@@ -406,7 +372,7 @@ impl OpeningHours {
             .filter_map(|(d, h)| h.is_empty().then_some(d))
             .collect()
     }
-    /// Current range, or None while closed. Like PHP, the last matching range wins.
+    /// Current range, or None while closed. The last matching range wins.
     pub fn current_open_range<T: TimeZone>(
         &self,
         date: &DateTime<T>,
@@ -422,14 +388,9 @@ impl OpeningHours {
         {
             opening_date = opening_date.pred_opt().ok_or(Error::DateOverflow)?;
         }
-        let mut result = interval(
-            opening_date,
-            range,
-            |wall| self.resolve_date(wall, date),
-            true,
-        )?;
-        result.start = self.output(result.start, date);
-        result.end = self.output(result.end, date);
+        let result = DateTimeRange::on_date(opening_date, range, |wall| {
+            Ok(self.output(self.resolve_date(wall, date)?, date))
+        })?;
         Ok(Some(result))
     }
     /// Inclusive opening date of the current range, if open.
@@ -437,14 +398,14 @@ impl OpeningHours {
         &self,
         date: &DateTime<T>,
     ) -> Result<Option<DateTime<FixedOffset>>, Error> {
-        Ok(self.current_open_range(date)?.map(|r| r.start))
+        Ok(self.current_open_range(date)?.map(|r| r.start()))
     }
     /// Exclusive closing date of the current range, if open.
     pub fn current_open_range_end<T: TimeZone>(
         &self,
         date: &DateTime<T>,
     ) -> Result<Option<DateTime<FixedOffset>>, Error> {
-        Ok(self.current_open_range(date)?.map(|r| r.end))
+        Ok(self.current_open_range(date)?.map(|r| r.end()))
     }
     /// Next opening strictly after the input, skipping the current opening range.
     pub fn next_open<T: TimeZone>(
@@ -517,9 +478,9 @@ impl OpeningHours {
         if forward
             && !opening
             && let Some(range) = self.current_open_range(input)?
-            && range.end.time() != chrono::NaiveTime::MIN
+            && range.end().time() != chrono::NaiveTime::MIN
         {
-            return self.search_result(range.end, input, forward, options);
+            return self.search_result(range.end(), input, forward, options);
         }
         let mut hours = self.hours_at(local);
         let mut boundary = None;
@@ -924,33 +885,6 @@ fn expand_dates(key: &str) -> Result<Vec<String>, Error> {
         date = date.succ_opt().ok_or(Error::DateOverflow)?;
     }
     Ok(result)
-}
-fn interval(
-    date: NaiveDate,
-    range: &TimeRange,
-    resolve: impl Fn(chrono::NaiveDateTime) -> Result<DateTime<FixedOffset>, Error>,
-    overflow: bool,
-) -> Result<DateTimeRange, Error> {
-    let start = resolve(range.start().to_date_time(date)?)?;
-    let end_date = if range.overflows_next_day() {
-        if overflow {
-            date.succ_opt().ok_or(Error::DateOverflow)?
-        } else {
-            date
-        }
-    } else {
-        date
-    };
-    let end_time = if range.overflows_next_day() && !overflow {
-        Time::from_minutes(1440).to_date_time(end_date)?
-    } else {
-        range.end().to_date_time(end_date)?
-    };
-    Ok(DateTimeRange {
-        start,
-        end: resolve(end_time)?,
-        data: range.data().clone(),
-    })
 }
 fn elapsed(start: DateTime<FixedOffset>, end: DateTime<FixedOffset>) -> f64 {
     (end.timestamp() - start.timestamp()) as f64
