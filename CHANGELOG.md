@@ -2,12 +2,12 @@
 
 All notable changes to `spatie-opening-hours` will be documented in this file.
 
-## 2.0.0 - 2026-12-01
+## 1.0.3 - 2026-12-01
 
 - Return `&mut Self` from `set_timezone` and `set_output_timezone` to support chaining. Callers expecting `()` must terminate these calls with a semicolon.
 - Borrow schedule data during queries and compare grouped hours without allocating formatted strings.
 - Reject exception date ranges with unsupported separators instead of silently expanding them.
-- Document chainable timezone setters and the upgrade from 1.x.
+- Document chainable timezone setters and the upgrade from 1.0.2.
 
 ## 1.0.2 - 2026-11-30
 
