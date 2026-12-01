@@ -13,9 +13,9 @@ cargo add spatie-opening-hours
 
 The date/time types, IANA timezone names, and JSON definition macro are re-exported as `chrono`, `chrono_tz`, and `serde_json`. No PHP runtime or external service is required.
 
-## Upgrading from 1.x
+## Upgrading from 1.0.2
 
-`set_timezone` and `set_output_timezone` now return `&mut OpeningHours` so you can chain them. If a call is the final expression of a function or closure that returns `()`, add a semicolon:
+In 1.0.3, `set_timezone` and `set_output_timezone` return `&mut OpeningHours` so you can chain them. This changes their return type from `()`. If a call is the final expression of a function or closure that returns `()`, add a semicolon:
 
 ```rust
 use spatie_opening_hours::OpeningHours;
