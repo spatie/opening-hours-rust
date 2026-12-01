@@ -5,29 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](https://github.com/spatie/opening-hours-rust/blob/main/LICENSE.md)
 [![Total downloads](https://img.shields.io/crates/d/spatie-opening-hours.svg?style=flat-square)](https://crates.io/crates/spatie-opening-hours)
 
-With `spatie-opening-hours` you create an object that describes a business' opening hours, which you can query for open or closed on days or specific dates, or use to present the times per day.
-
-This is a Rust port of [spatie/opening-hours](https://github.com/spatie/opening-hours).
-
-## Support us
-
-[<img src="https://spatie.be/github-ad-image/opening-hours-rust.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/opening-hours-rust)
-
-We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
-
-We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
-
-## Installation
-
-Requires Rust 1.89 or newer.
-
-```sh
-cargo add spatie-opening-hours
-```
-
-## Usage
-
-A set of opening hours is created by passing in a regular schedule, and a list of exceptions.
+Describe a business' opening hours, add exceptions and check whether it is open on a given day or date.
 
 ```rust
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -55,15 +33,23 @@ assert!(opening_hours.is_closed_on("2016-12-25")?);
 # }
 ```
 
-Use the schedule to:
+## Support us
 
-- Query regular days, exact-date exceptions and recurring holidays.
-- Define overnight hours and date filters.
-- Search for the next or previous opening and closing in a business timezone.
-- Calculate open and closed durations across daylight-saving changes.
-- Import and export schema.org structured data.
+[<img src="https://spatie.be/github-ad-image/opening-hours-rust.jpg" width="419px" />](https://spatie.be/github-ad-click/opening-hours-rust)
 
-See the [usage guide](https://github.com/spatie/opening-hours-rust/blob/main/docs/usage.md). The API uses chrono date/time values, `Result` for errors, `Option` for absence, and iterators for collections.
+We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
+
+We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
+
+## Documentation
+
+All documentation is available [on our documentation site](https://spatie.be/docs/opening-hours-rust/v1/introduction).
+
+You can install the package with Cargo:
+
+```sh
+cargo add spatie-opening-hours
+```
 
 ## Testing
 
@@ -72,21 +58,17 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 ```
 
-See [all quality checks](https://github.com/spatie/opening-hours-rust/blob/main/docs/testing.md). The README and Markdown guides are tested by rustdoc, including setup on hidden `# ` lines.
-
 ## Changelog
 
-See [CHANGELOG.md](https://github.com/spatie/opening-hours-rust/blob/main/CHANGELOG.md).
+Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/spatie/opening-hours-rust/blob/main/CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
+Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
 
-Using an AI coding agent? Load Apollo's [rust-best-practices skill](https://github.com/apollographql/skills/tree/main/skills/rust-best-practices) when writing or reviewing code in this package.
+## Security vulnerabilities
 
-## Security Vulnerabilities
-
-Report vulnerabilities privately using the instructions in [SECURITY.md](https://github.com/spatie/opening-hours-rust/blob/main/SECURITY.md).
+Please review [our security policy](SECURITY.md) on how to report security vulnerabilities.
 
 ## Credits
 
