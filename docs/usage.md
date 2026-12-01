@@ -159,7 +159,7 @@ let opening_hours = OpeningHours::create(json!({
 # }
 ```
 
-Dash-separated forms are also supported, such as `monday - wednesday` and `11-30-12-01`. Duplicate definitions, including overlapping day/date ranges, return an error. Recurring date ranges use a leap year so `02-29` is valid. Reversed calendar-date ranges are rejected; split year-end holidays into two ranges.
+Dash-separated forms are also supported, such as `monday - wednesday` and `11-30-12-01`. Exception ranges require `to` or a dash between the dates; other separators return `Error::InvalidDate`. Duplicate definitions, including overlapping day/date ranges, return an error. Recurring date ranges use a leap year so `02-29` is valid. Reversed calendar-date ranges are rejected; split year-end holidays into two ranges.
 
 ### Filters
 

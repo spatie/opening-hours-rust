@@ -164,10 +164,25 @@ fn date_ranges_reject_duplicates_and_expand_leap_dates() {
     .unwrap();
     assert_eq!(schedule.for_day(Day::Tuesday).to_string(), "08:30-12:00");
     assert!(schedule.exceptional_closing_dates().contains(&"02-29"));
+    for key in [
+        "11-10-11-12",
+        "11-10 - 11-12",
+        "11-10 to 11-12",
+        "2024-11-10-2024-11-12",
+        "2024-11-10 - 2024-11-12",
+        "2024-11-10 to 2024-11-12",
+    ] {
+        let schedule = OpeningHours::create(json!({"exceptions": {key: []}})).unwrap();
+        assert_eq!(schedule.exceptional_closing_dates().len(), 3, "{key}");
+    }
     for definition in [
         json!({"monday to wednesday": [], "tuesday": []}),
         json!({"exceptions": {"11-10 to 11-12": [], "11-11": []}}),
         json!({"exceptions": {"2024-02-30": []}}),
+        json!({"exceptions": {"11-10x11-12": []}}),
+        json!({"exceptions": {"11-10/11-12": []}}),
+        json!({"exceptions": {"2024-11-10x2024-11-12": []}}),
+        json!({"exceptions": {"2024-11-10/2024-11-12": []}}),
         json!({"exceptions": {"12-25 to 01-01": []}}),
         json!({"exceptions": {"€€€€€€€": []}}),
         json!({"funday": []}),
