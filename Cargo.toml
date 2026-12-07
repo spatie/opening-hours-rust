@@ -1,6 +1,6 @@
 [package]
 name = "spatie-opening-hours"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 rust-version = "1.89"
 authors = ["Freek Van der Herten <freek@spatie.be>"]
@@ -16,7 +16,7 @@ include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md
 [dependencies]
 chrono = "0.4.45"
 chrono-tz = "0.10.4"
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 thiserror = "2.0.21"
 
 [lints.rust]
