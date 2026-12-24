@@ -90,7 +90,7 @@ let opening_hours = OpeningHours::create_and_merge_overlapping_ranges(json!({
 # }
 ```
 
-`merge_overlapping_ranges(definition, ignore_data)` returns a merged definition. With `ignore_data = false`, only ranges with equal metadata are merged. Ranges left overlapping because their metadata differs still cannot be used to create a day.
+`merge_overlapping_ranges(definition, ignore_data)` returns a merged definition. With `ignore_data = false`, only ranges with equal metadata are merged. Ranges left overlapping because their metadata differs still cannot be used to create a day. A merged range can end on the next day, but merging fails with `InvalidTimeRange` when it would then last 24 hours or more.
 
 ### Overnight hours
 

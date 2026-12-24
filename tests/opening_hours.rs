@@ -415,6 +415,64 @@ fn time_differences_are_signed_and_retain_fractional_seconds() {
 }
 
 #[test]
+fn merges_keep_the_next_day_end_of_overnight_ranges() {
+    for (ranges, expected) in [
+        (vec!["20:00-23:00", "22:00-02:00"], "20:00-02:00"),
+        (vec!["22:00-02:00", "23:00-23:30"], "22:00-02:00"),
+        (vec!["20:00-02:00", "21:00-03:00"], "20:00-03:00"),
+        (vec!["20:00-23:00", "23:00-02:00"], "20:00-02:00"),
+        (vec!["20:00-24:00", "22:00-02:00"], "20:00-02:00"),
+        (vec!["20:00-00:00", "22:00-02:00"], "20:00-02:00"),
+        (
+            vec!["18:00-21:00", "20:00-23:00", "22:00-02:00"],
+            "18:00-02:00",
+        ),
+        (
+            vec!["04:00-06:00", "22:00-02:00"],
+            "04:00-06:00,22:00-02:00",
+        ),
+    ] {
+        let reversed: Vec<_> = ranges.iter().rev().copied().collect();
+        for ranges in [ranges, reversed] {
+            let schedule =
+                OpeningHours::create_and_merge_overlapping_ranges(json!({"friday": ranges}), false)
+                    .unwrap();
+            assert_eq!(
+                schedule.for_day(Day::Friday).to_string(),
+                expected,
+                "{ranges:?}"
+            );
+        }
+    }
+
+    let schedule = OpeningHours::create_and_merge_overlapping_ranges(
+        json!({"overflow": true, "friday": ["20:00-02:00", "21:00-23:00"]}),
+        false,
+    )
+    .unwrap();
+    assert!(schedule.is_open_at(&date("2024-01-05T23:30:00Z")));
+    assert!(schedule.is_open_at(&date("2024-01-06T01:59:59Z")));
+    assert!(schedule.is_closed_at(&date("2024-01-06T02:00:00Z")));
+    assert_eq!(
+        schedule.next_close(&date("2024-01-05T21:00:00Z")).unwrap(),
+        date("2024-01-06T02:00:00Z")
+    );
+}
+
+#[test]
+fn merges_reject_ranges_that_last_a_full_day_or_longer() {
+    for ranges in [
+        ["09:00-18:00", "17:00-09:00"],
+        ["03:00-23:00", "22:00-04:00"],
+    ] {
+        assert!(matches!(
+            OpeningHours::create_and_merge_overlapping_ranges(json!({"friday": ranges}), true),
+            Err(Error::InvalidTimeRange(_))
+        ));
+    }
+}
+
+#[test]
 fn merges_handle_nested_ranges_bridges_and_metadata_groups() {
     let schedule = OpeningHours::create_and_merge_overlapping_ranges(
         json!({

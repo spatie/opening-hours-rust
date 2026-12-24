@@ -230,20 +230,31 @@ impl TimeRange {
         )?
         .with_data(data.cloned().unwrap_or_default()))
     }
-    /// Smallest range spanning a nonempty list of ranges.
+    /// Smallest range spanning a nonempty list of ranges, which must last less than 24 hours when
+    /// it ends on the next day.
     pub fn from_list(ranges: &[Self]) -> Result<Self, Error> {
         let first = ranges
             .first()
             .ok_or_else(|| Error::InvalidTimeRange("empty list".into()))?;
         let mut start = &first.start;
-        let mut end = &first.end;
+        let mut latest = first;
         for range in &ranges[1..] {
             if range.start.is_before(start) {
                 start = &range.start;
             }
-            if range.end.is_after(end) {
-                end = &range.end;
+            // An end on the next day is later than any end on the opening day.
+            if (range.overflows_next_day(), range.end.nanos())
+                > (latest.overflows_next_day(), latest.end.nanos())
+            {
+                latest = range;
             }
+        }
+        let end = &latest.end;
+        // The span would read as a shorter range on the opening day.
+        if latest.overflows_next_day() && end.is_same_or_after(start) {
+            return Err(Error::InvalidTimeRange(format!(
+                "{start} to {end} on the next day lasts 24 hours or more"
+            )));
         }
         Ok(Self {
             start: start.clone(),

@@ -2,6 +2,11 @@
 
 All notable changes to `spatie-opening-hours` will be documented in this file.
 
+## Unreleased
+
+- Keep the next-day closing time when merging overlapping ranges that cross midnight.
+- Return `InvalidTimeRange` when merged ranges end on the next day and last 24 hours or more, which a single range can't represent.
+
 ## 1.0.3 - 2026-12-01
 
 - Return `&mut Self` from `set_timezone` and `set_output_timezone` to support chaining. Callers expecting `()` must terminate these calls with a semicolon.
